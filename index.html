@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0B0F14">
+<title>HemoCalc — Hemodinamia y Gases</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<style>
+  :root{
+    --bg:#0B0F14; --panel:#10161D; --panel-2:#161E27; --line:#212B36;
+    --text:#E7EEF4; --muted:#7C8B9B;
+    --accent:#F0554A; --accent-dim:#B8433A;
+    --warn:#F5A623; --danger:#F0554A; --ok:#3FCB7E;
+    --mono:'SF Mono','Roboto Mono',ui-monospace,Menlo,Consolas,monospace;
+    --sans:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--text);font-family:var(--sans);-webkit-font-smoothing:antialiased;height:100%;}
+  body{padding-bottom:78px;}
+  .topbar{position:sticky;top:0;z-index:20;background:linear-gradient(180deg,rgba(11,15,20,0.98),rgba(11,15,20,0.9));backdrop-filter:blur(8px);border-bottom:1px solid var(--line);padding:14px 16px 10px;}
+  .brand{display:flex;align-items:center;gap:10px;}
+  .brand .dot{width:9px;height:9px;border-radius:50%;background:var(--accent);box-shadow:0 0 10px var(--accent);}
+  .brand h1{font-size:15px;font-weight:700;letter-spacing:0.02em;margin:0;color:var(--text);}
+  .brand small{display:block;font-size:11px;color:var(--muted);margin-top:1px;letter-spacing:0.02em;}
+  main{max-width:640px;margin:0 auto;padding:14px 14px 8px;}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 14px 16px;margin-bottom:12px;}
+  .card h2{font-size:12px;text-transform:uppercase;letter-spacing:0.08em;color:var(--accent);margin:0 0 12px;display:flex;align-items:center;justify-content:space-between;gap:8px;}
+  .card h2 span.tt{display:flex;align-items:center;gap:8px;}
+  .info-btn{width:20px;height:20px;border-radius:50%;border:1px solid var(--line);background:var(--panel-2);color:var(--muted);font-size:11px;font-family:var(--sans);display:flex;align-items:center;justify-content:center;cursor:pointer;flex:none;}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+  .grid.g3{grid-template-columns:1fr 1fr 1fr;}
+  .field{display:flex;flex-direction:column;gap:5px;}
+  .field label{font-size:11px;color:var(--muted);letter-spacing:0.01em;}
+  .field input,.field select{background:var(--panel-2);border:1px solid var(--line);border-radius:9px;color:var(--text);padding:9px 10px;font-size:15px;font-family:var(--mono);width:100%;outline:none;}
+  .field input:focus,.field select:focus{border-color:var(--accent);}
+  .unit{font-size:10px;color:var(--muted);margin-left:2px;}
+  .results{margin-top:14px;border-top:1px dashed var(--line);padding-top:12px;display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+  .result{background:var(--panel-2);border-radius:10px;padding:10px 10px;border:1px solid var(--line);}
+  .result .label{font-size:10.5px;color:var(--muted);text-transform:uppercase;letter-spacing:0.04em;}
+  .result .val{font-family:var(--mono);font-size:19px;font-weight:600;margin-top:3px;color:var(--text);}
+  .result .val small{font-size:11px;color:var(--muted);font-weight:400;margin-left:3px;}
+  .result.flag-ok .val{color:var(--ok);}
+  .result.flag-warn .val{color:var(--warn);}
+  .result.flag-danger .val{color:var(--danger);}
+  .result.variant .label{color:var(--accent-dim);}
+  .tabs{position:fixed;bottom:0;left:0;right:0;z-index:30;background:rgba(16,22,29,0.98);backdrop-filter:blur(10px);border-top:1px solid var(--line);display:flex;padding:6px 8px calc(6px + env(safe-area-inset-bottom));}
+  .tab{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 4px;border-radius:10px;color:var(--muted);font-size:10.5px;border:none;background:transparent;letter-spacing:0.01em;}
+  .tab.active{color:var(--accent);background:rgba(240,85,74,0.08);}
+  .tab svg{width:20px;height:20px;}
+  .section{display:none;}
+  .section.active{display:block;animation:fade .18s ease;}
+  @keyframes fade{from{opacity:0;transform:translateY(3px);}to{opacity:1;transform:none;}}
+  .subgroup{margin-top:4px;}
+  .subgroup summary{cursor:pointer;font-size:11.5px;color:var(--accent-dim);padding:6px 0;list-style:none;display:flex;align-items:center;gap:6px;}
+  .subgroup summary::-webkit-details-marker{display:none;}
+  .subgroup summary:before{content:'▸';font-size:10px;}
+  .subgroup[open] summary:before{content:'▾';}
+  .toggle-row{display:flex;gap:8px;margin-bottom:10px;}
+  .toggle-btn{flex:1;padding:9px;border-radius:9px;border:1px solid var(--line);background:var(--panel-2);color:var(--muted);font-size:12px;}
+  .toggle-btn.active{border-color:var(--accent);color:var(--accent);background:rgba(240,85,74,0.08);}
+  .modal-bg{position:fixed;inset:0;background:rgba(0,0,0,0.6);z-index:50;display:none;align-items:flex-end;justify-content:center;}
+  .modal-bg.open{display:flex;}
+  .modal{background:var(--panel);border:1px solid var(--line);border-radius:16px 16px 0 0;max-width:640px;width:100%;padding:18px 18px calc(18px + env(safe-area-inset-bottom));max-height:75vh;overflow-y:auto;}
+  .modal h3{margin:0 0 6px;font-size:15px;color:var(--accent);}
+  .modal p{font-size:13.5px;line-height:1.5;color:var(--text);margin:8px 0;}
+  .modal .ref{font-size:11.5px;color:var(--muted);border-top:1px solid var(--line);margin-top:12px;padding-top:10px;line-height:1.5;}
+  .modal .close{margin-top:14px;width:100%;padding:11px;border-radius:10px;border:1px solid var(--line);background:var(--panel-2);color:var(--text);font-size:14px;}
+  footer.note{color:var(--muted);font-size:10.5px;text-align:center;padding:10px 20px 4px;line-height:1.5;}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="brand">
+    <div class="dot"></div>
+    <div>
+      <h1>HemoCalc</h1>
+      <small>Hemodinamia invasiva · Gasometría · Transporte de O2</small>
+    </div>
+  </div>
+</div>
+
+<main>
+
+  <!-- TAB 1: ANTROPOMETRIA + HEMODINAMIA BASICA -->
+  <section id="tab-hemo" class="section active">
+    <div class="card">
+      <h2><span class="tt">Antropometría</span></h2>
+      <div class="grid g3">
+        <div class="field"><label>Peso <span class="unit">kg</span></label><input type="number" id="h_peso" value="60" inputmode="decimal"></div>
+        <div class="field"><label>Talla <span class="unit">cm</span></label><input type="number" id="h_talla" value="165" inputmode="decimal"></div>
+        <div class="field"><label>SC <span class="unit">calculada</span></label><input type="text" id="h_sc" value="" readonly style="opacity:0.7"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2><span class="tt">Presiones sistémicas</span></h2>
+      <div class="grid g3">
+        <div class="field"><label>PAS <span class="unit">mmHg</span></label><input type="number" id="h_pas" value="115" inputmode="decimal"></div>
+        <div class="field"><label>PAD <span class="unit">mmHg</span></label><input type="number" id="h_pad" value="70" inputmode="decimal"></div>
+        <div class="field"><label>PAM <span class="unit">mmHg</span></label><input type="number" id="h_pam" value="85" inputmode="decimal"></div>
+        <div class="field"><label>PVC <span class="unit">cmH2O</span></label><input type="number" id="h_pvc" value="10" inputmode="decimal"></div>
+        <div class="field"><label>FC <span class="unit">lpm</span></label><input type="number" id="h_fc" value="80" inputmode="decimal"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2><span class="tt">Catéter de arteria pulmonar (Swan-Ganz)</span></h2>
+      <div class="grid g3">
+        <div class="field"><label>PAPS <span class="unit">mmHg</span></label><input type="number" id="h_paps" value="28" inputmode="decimal"></div>
+        <div class="field"><label>PAPD <span class="unit">mmHg</span></label><input type="number" id="h_papd" value="10" inputmode="decimal"></div>
+        <div class="field"><label>PCWP / cuña <span class="unit">mmHg</span></label><input type="number" id="h_pcwp" value="10" inputmode="decimal"></div>
+      </div>
+
+      <div class="field" style="margin-top:10px;">
+        <label>Gasto cardíaco medido (termodilución, opcional) <span class="unit">L/min</span></label>
+        <input type="number" step="0.1" id="h_gc_medido" value="" placeholder="dejar vacío para usar estimado de Fick" inputmode="decimal">
+      </div>
+
+      <div class="results" id="res-hemo"></div>
+    </div>
+  </section>
+
+  <!-- TAB 2: GASOMETRIA / OXIGENACION -->
+  <section id="tab-gas" class="section">
+    <div class="card">
+      <h2><span class="tt">Gasometría arterial y venosa</span></h2>
+      <div class="grid">
+        <div class="field"><label>FiO2 <span class="unit">0.21–1.0</span></label><input type="number" step="0.01" id="g_fio2" value="0.5" inputmode="decimal"></div>
+        <div class="field"><label>Hemoglobina (Hb) <span class="unit">g/dL</span></label><input type="number" step="0.1" id="g_hb" value="12" inputmode="decimal"></div>
+        <div class="field"><label>PaO2 <span class="unit">mmHg</span></label><input type="number" id="g_pao2" value="70" inputmode="decimal"></div>
+        <div class="field"><label>SaO2 <span class="unit">%</span></label><input type="number" id="g_sao2" value="94" inputmode="decimal"></div>
+        <div class="field"><label>PaCO2 <span class="unit">mmHg</span></label><input type="number" id="g_paco2" value="40" inputmode="decimal"></div>
+        <div class="field"><label>RQ (cociente resp.)</label><input type="number" step="0.01" id="g_rq" value="0.8" inputmode="decimal"></div>
+        <div class="field"><label>PvO2 <span class="unit">mmHg</span></label><input type="number" id="g_pvo2" value="38" inputmode="decimal"></div>
+        <div class="field"><label>SvO2 <span class="unit">%</span></label><input type="number" id="g_svo2" value="70" inputmode="decimal"></div>
+      </div>
+
+      <details class="subgroup">
+        <summary>Avanzado: constantes barométricas</summary>
+        <div class="grid" style="margin-top:8px;">
+          <div class="field"><label>Presión barométrica (PB) <span class="unit">mmHg</span></label><input type="number" id="g_pb" value="540" inputmode="decimal"></div>
+          <div class="field"><label>P. vapor H2O (PVH2O) <span class="unit">mmHg</span></label><input type="number" id="g_pvh2o" value="47" inputmode="decimal"></div>
+        </div>
+      </details>
+
+      <div class="results" id="res-gas"></div>
+
+      <div style="margin-top:12px; padding-top:10px; border-top:1px dashed var(--line);">
+        <div style="font-size:11px;color:var(--muted);margin-bottom:8px;">Shunt pulmonar — dos formas de calcular CcO2</div>
+        <div class="results" id="res-shunt"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 3: PERFUSION AVANZADA -->
+  <section id="tab-perf" class="section">
+    <div class="card">
+      <h2><span class="tt">Perfusión y trabajo cardíaco</span></h2>
+      <p style="font-size:11.5px;color:var(--muted);margin:0 0 10px;">Usa el gasto cardíaco medido si lo ingresaste en la pestaña Hemodinamia; si no, usa el estimado de Fick (VO2 asumido = 125 × SC).</p>
+      <div class="results" id="res-perf"></div>
+    </div>
+  </section>
+
+  <footer class="note">
+    Calculadora de apoyo clínico para hemodinamia invasiva. No reemplaza el juicio clínico ni la calibración/validación del catéter de arteria pulmonar. Verifique siempre las unidades de entrada.
+  </footer>
+</main>
+
+<div class="tabs">
+  <button class="tab active" data-tab="tab-hemo">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12h4l2 7 4-14 2 10 2-3h4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    Hemodinamia
+  </button>
+  <button class="tab" data-tab="tab-gas">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg>
+    Gasometría
+  </button>
+  <button class="tab" data-tab="tab-perf">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19V9a4 4 0 014-4h8a4 4 0 014 4v10" stroke-linecap="round"/><path d="M4 19h16" stroke-linecap="round"/></svg>
+    Perfusión
+  </button>
+</div>
+
+<div class="modal-bg" id="modalBg">
+  <div class="modal">
+    <h3 id="modalTitle"></h3>
+    <div id="modalBody"></div>
+    <button class="close" onclick="closeModal()">Cerrar</button>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const num = id => { const v = parseFloat($(id).value); return isNaN(v) ? 0 : v; };
+
+function resultCard(label, value, unit, flag, variant){
+  const flagClass = flag ? ` flag-${flag}` : '';
+  const variantClass = variant ? ' variant' : '';
+  return `<div class="result${flagClass}${variantClass}"><div class="label">${label}</div><div class="val">${value}${unit ? `<small>${unit}</small>` : ''}</div></div>`;
+}
+function fmt(n, d=1){ if(!isFinite(n)) return '—'; return n.toLocaleString('es-EC',{minimumFractionDigits:d,maximumFractionDigits:d}); }
+
+document.querySelectorAll('.tab').forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    document.querySelectorAll('.tab').forEach(b=>b.classList.remove('active'));
+    document.querySelectorAll('.section').forEach(s=>s.classList.remove('active'));
+    btn.classList.add('active');
+    $(btn.dataset.tab).classList.add('active');
+  });
+});
+
+function openModal(title, html){ $('modalTitle').textContent = title; $('modalBody').innerHTML = html; $('modalBg').classList.add('open'); }
+function closeModal(){ $('modalBg').classList.remove('open'); }
+$('modalBg').addEventListener('click', e=>{ if(e.target.id==='modalBg') closeModal(); });
+
+// shared state computed each pass
+let STATE = {};
+
+function calcAntropometria(){
+  const peso = num('h_peso'), talla = num('h_talla');
+  const sc = (peso>0 && talla>0) ? Math.sqrt((peso*talla)/3600) : 0;
+  $('h_sc').value = sc ? fmt(sc,2) + ' m²' : '';
+  STATE.sc = sc;
+}
+
+function calcGasometria(){
+  const FiO2=num('g_fio2'), Hb=num('g_hb'), PaO2=num('g_pao2'), SaO2=num('g_sao2'),
+        PaCO2=num('g_paco2'), RQ=num('g_rq')||0.8, PvO2=num('g_pvo2'), SvO2=num('g_svo2'),
+        PB=num('g_pb'), PVH2O=num('g_pvh2o');
+
+  const PGS = PB - PVH2O;
+  const PIO2 = PGS * FiO2;
+  const PAO2 = PIO2 - (PaCO2*(1/RQ));
+  const GAaO2 = PAO2 - PaO2;
+
+  const CaO2 = (Hb*1.39*(SaO2/100)) + (PaO2*0.0031);
+  const CvO2 = (Hb*1.39*(SvO2/100)) + (PvO2*0.0031);
+  const CcO2_std = (Hb*1.39*1) + (PAO2*0.0031);
+  const CcO2_orig = (Hb*1.39*1) + (PaO2*0.0031);
+  const DavO2 = CaO2 - CvO2;
+
+  const Kirby = FiO2>0 ? PaO2/FiO2 : 0;
+  const EO2 = CaO2>0 ? (DavO2/CaO2)*100 : 0;
+  const IR_clasico = PaO2>0 ? GAaO2/PaO2 : 0;
+  const IR_original = PaO2>0 ? DavO2/PaO2 : 0;
+  const coefA = DavO2>0 ? CaO2/DavO2 : 0;
+  const coefV = CaO2>0 ? (DavO2/CaO2)*100 : 0;
+
+  const denomStd = (CcO2_std - CvO2);
+  const denomOrig = (CcO2_orig - CvO2);
+  const QsQt_std = denomStd!==0 ? ((CcO2_std-CaO2)/denomStd)*100 : 0;
+  const QsQt_orig = denomOrig!==0 ? ((CcO2_orig-CaO2)/denomOrig)*100 : 0;
+
+  let kirbyFlag = 'ok';
+  if (Kirby < 100) kirbyFlag='danger'; else if (Kirby < 300) kirbyFlag='warn';
+
+  $('res-gas').innerHTML = [
+    resultCard('PIO2', fmt(PIO2,1), 'mmHg'),
+    resultCard('PAO2 (alveolar)', fmt(PAO2,1), 'mmHg'),
+    resultCard('GAaO2 (gradiente A-a)', fmt(GAaO2,1), 'mmHg'),
+    resultCard('PaO2 / FiO2 (Kirby)', fmt(Kirby,0), '', kirbyFlag),
+    resultCard('CaO2', fmt(CaO2,2), 'ml/dL'),
+    resultCard('CvO2', fmt(CvO2,2), 'ml/dL'),
+    resultCard('Da-vO2', fmt(DavO2,2), 'ml/dL'),
+    resultCard('%EO2 (extracción)', fmt(EO2,1), '%'),
+    resultCard('IR clásico (GAaO2/PaO2)', fmt(IR_clasico,2), ''),
+    resultCard('IR original Excel (Da-vO2/PaO2)', fmt(IR_original,3), '', null, true),
+    resultCard('Coeficiente A O2', fmt(coefA,2), ''),
+    resultCard('Coeficiente V O2', fmt(coefV,1), '%'),
+  ].join('');
+
+  $('res-shunt').innerHTML = [
+    resultCard('CcO2 estándar (con PAO2)', fmt(CcO2_std,2), 'ml/dL'),
+    resultCard('Qs/Qt estándar', fmt(QsQt_std,1), '%', QsQt_std>20?'danger':(QsQt_std>10?'warn':'ok')),
+    resultCard('CcO2 original Excel (con PaO2)', fmt(CcO2_orig,2), 'ml/dL', null, true),
+    resultCard('Qs/Qt original Excel', fmt(QsQt_orig,1), '%', null, true),
+  ].join('');
+
+  STATE.CaO2=CaO2; STATE.CvO2=CvO2; STATE.DavO2=DavO2;
+}
+
+function calcHemoPerf(){
+  const PAS=num('h_pas'), PAD=num('h_pad'), PAM=num('h_pam'), PVC=num('h_pvc'), FC=num('h_fc'),
+        PAPS=num('h_paps'), PAPD=num('h_papd'), PCWP=num('h_pcwp'), gcMedido=num('h_gc_medido');
+
+  const PMAP = (2*PAPD + PAPS)/3;
+  const PpCoronaria = PAD - PCWP;
+
+  $('res-hemo').innerHTML = [
+    resultCard('PMAP (presión media AP)', fmt(PMAP,1), 'mmHg'),
+    resultCard('Presión de perfusión coronaria', fmt(PpCoronaria,1), 'mmHg'),
+  ].join('');
+
+  const sc = STATE.sc || 0;
+  const DavO2 = STATE.DavO2 || 0;
+  const CaO2 = STATE.CaO2 || 0;
+
+  const VO2asumido = 125 * sc;
+  const Q_fick = DavO2>0 ? VO2asumido/(8.5*DavO2) : 0;
+  const usaMedido = gcMedido > 0;
+  const Q = usaMedido ? gcMedido : Q_fick;
+
+  const IC = sc>0 ? Q/sc : 0;
+  const VS = FC>0 ? (Q*1000)/FC : 0;
+  const IVS = sc>0 ? VS/sc : 0;
+  const RVS = Q>0 ? (PAM-PVC)*80/Q : 0;
+  const IRVS = IC>0 ? (PAM-PVC)/IC*79.92 : 0;
+  const RVP = Q>0 ? ((PMAP-PCWP)*79.92)/Q : 0;
+  const TLVI = VS*PAM*0.0144;
+  const ITLVI = sc>0 ? TLVI/sc : 0;
+  const DO2 = Q*CaO2*10;
+  const IDO2 = sc>0 ? DO2/sc : 0;
+  const VO2calc = Q*DavO2*10;
+
+  $('res-perf').innerHTML = [
+    resultCard(usaMedido ? 'Gasto cardíaco (medido)' : 'Gasto cardíaco (Fick estimado)', fmt(Q,2), 'L/min', null, !usaMedido),
+    resultCard('Índice cardíaco (IC)', fmt(IC,2), 'L/min/m²', IC<2.2?'danger':'ok'),
+    resultCard('Volumen sistólico (VS)', fmt(VS,1), 'ml/lat'),
+    resultCard('Índice VS (IVS)', fmt(IVS,1), 'ml/lat/m²'),
+    resultCard('RVS', fmt(RVS,0), 'dinas·s·cm⁻⁵'),
+    resultCard('IRVS', fmt(IRVS,0), 'dinas·s·cm⁻⁵·m²'),
+    resultCard('RVP', fmt(RVP,1), 'dinas·s·cm⁻⁵'),
+    resultCard('Trabajo latido VI (TLVI)', fmt(TLVI,1), 'g·m/lat'),
+    resultCard('Índice TLVI (ITLVI)', fmt(ITLVI,1), 'g·m/lat/m²'),
+    resultCard('DO2 (disponibilidad de O2)', fmt(DO2,0), 'ml/min'),
+    resultCard('IDO2', fmt(IDO2,0), 'ml/min/m²'),
+    resultCard('VO2 calculado (Fick)', fmt(VO2calc,0), 'ml/min'),
+  ].join('');
+}
+
+function calcAll(){
+  calcAntropometria();
+  calcGasometria();
+  calcHemoPerf();
+}
+
+document.querySelectorAll('input, select').forEach(el=>{
+  el.addEventListener('input', calcAll);
+  el.addEventListener('change', calcAll);
+});
+
+calcAll();
+
+const INFO = {
+  hemo: {
+    title: 'Hemodinamia y Swan-Ganz — fundamento',
+    html: `
+      <p><b>PMAP</b> (Presión Media de Arteria Pulmonar) se estima como (2×PAPD + PAPS)/3, análogo a la fórmula de presión arterial media sistémica.</p>
+      <p><b>PAM</b> se deja como valor ingresado directamente (monitor arterial invasivo), ya que suele diferir ligeramente de la estimación por fórmula.</p>
+      <p><b>Presión de perfusión coronaria</b> = PAD − PCWP, un correlato práctico de la presión de perfusión del ventrículo izquierdo en diástole.</p>
+      <div class="ref">
+        Marino, P. L. (2014). <i>The ICU Book</i> (4th ed.). Wolters Kluwer.<br><br>
+        Vincent, J. L., & De Backer, D. (2013). Circulatory shock. <i>New England Journal of Medicine, 369</i>(18), 1726–1734.
+      </div>`
+  },
+  gas: {
+    title: 'Gasometría y contenidos de O2 — fundamento',
+    html: `
+      <p><b>PAO2</b> por la ecuación del gas alveolar: PIO2 − (PaCO2 × 1/RQ), donde PIO2 = (PB−PVH2O) × FiO2.</p>
+      <p><b>CaO2/CvO2/CcO2</b>: contenido de O2 unido a hemoglobina (constante de Hüfner 1.39 ml O2/g Hb) más O2 disuelto (0.0031 ml/dl/mmHg).</p>
+      <p>Se muestran <b>dos versiones de CcO2 y de Qs/Qt</b>: la estándar (usa PAO2 alveolar, saturación 100%) y la del taller original (usa PaO2 arterial) — ambas fisiológicamente relevantes según el marco docente que se esté usando.</p>
+      <p><b>IR (Índice Respiratorio)</b>: se muestran también dos versiones — la clásica (GAaO2/PaO2) y la del Excel original (Da-vO2/PaO2), esta última más ligada a extracción tisular que a intercambio gaseoso puro.</p>
+      <div class="ref">
+        West, J. B., & Luks, A. M. (2020). <i>West's Respiratory Physiology: The Essentials</i> (11th ed.). Wolters Kluwer.<br><br>
+        Dantzker, D. R. (1989). Oxygen delivery and utilization in sepsis. <i>Critical Care Clinics, 5</i>(1), 81–98.
+      </div>`
+  },
+  perf: {
+    title: 'Perfusión y trabajo cardíaco — fundamento',
+    html: `
+      <p><b>Gasto cardíaco por Fick</b>: cuando no hay termodilución medida, se estima asumiendo un consumo de O2 (VO2) de 125 ml/min/m² de superficie corporal, dividido por la diferencia arteriovenosa de O2. El taller original usa una constante de 8.5 en el denominador (en vez de la constante clásica de 10); se conserva por fidelidad al material docente — tenlo en cuenta si comparas contra otras fuentes.</p>
+      <p><b>RVS/RVP</b> (Resistencias Vasculares Sistémica/Pulmonar): relacionan presión de perfusión con flujo, expresadas en dinas·s·cm⁻⁵.</p>
+      <p><b>DO2</b> (Disponibilidad/entrega de O2) = Gasto cardíaco × CaO2 × 10; representa el aporte global de oxígeno a los tejidos por minuto.</p>
+      <div class="ref">
+        LaFarge, C. G., & Miettinen, O. S. (1970). The estimation of oxygen consumption. <i>Cardiovascular Research, 4</i>(1), 23–30.<br><br>
+        Marino, P. L. (2014). <i>The ICU Book</i> (4th ed.). Wolters Kluwer.
+      </div>`
+  }
+};
+
+document.addEventListener('DOMContentLoaded', ()=>{
+  const map = {'tab-hemo':'hemo','tab-gas':'gas','tab-perf':'perf'};
+  Object.entries(map).forEach(([tabId,key])=>{
+    const h2s = document.querySelectorAll(`#${tabId} .card h2`);
+    if (!h2s.length) return;
+    const h2 = h2s[h2s.length-1];
+    const btn = document.createElement('button');
+    btn.className='info-btn'; btn.textContent='i';
+    btn.onclick = ()=> openModal(INFO[key].title, INFO[key].html);
+    h2.appendChild(btn);
+  });
+});
+
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', ()=>{
+    navigator.serviceWorker.register('sw.js').catch(()=>{});
+  });
+}
+</script>
+</body>
+</html>
